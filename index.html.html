@@ -1,0 +1,1476 @@
+<html lang="zh"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>部落生存 · Tribal Survival</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    height: 100%; background: #1a1410; color: #f0e6d2;
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  #wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px; }
+  #title { font-size: 20px; letter-spacing: 2px; color: #e8c87a; font-weight: 700; text-shadow: 0 2px 0 #000; }
+  #hud {
+    display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; font-size: 13px;
+    background: #2a2018; border: 1px solid #4a3a28; border-radius: 8px; padding: 8px 14px; min-width: min(92vmin, 760px);
+  }
+  .stat { display: flex; align-items: center; gap: 5px; }
+  .stat b { color: #e8c87a; font-variant-numeric: tabular-nums; }
+  #stage {
+    position: relative; width: min(92vmin, 760px); height: min(92vmin, 760px); border: 3px solid #4a3a28;
+    border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.6); overflow: hidden; background: #0c0a08;
+  }
+  #stage:fullscreen {
+    width: 100vw; height: 100vh; border-width: 0; border-radius: 0; box-shadow: none;
+  }
+  #stage:fullscreen #view { width: 100vw; height: 100vh; }
+  .fs-btn {
+    position: absolute; top: 8px; left: 8px; z-index: 20; cursor: pointer;
+    background: rgba(42,32,24,.85); color: #e8c87a; border: 1px solid #5a4632; border-radius: 6px;
+    padding: 5px 11px; font-size: 14px; font-weight: 600;
+  }
+  .fs-btn:hover { background: #4a3828; }
+  #view { display: block; width: 100%; height: 100%; image-rendering: pixelated; cursor: crosshair; }
+  #minimap {
+    position: absolute; right: 6px; bottom: 6px; width: 100px; height: 100px;
+    border: 2px solid #000; border-radius: 3px; opacity: .9; box-shadow: 0 2px 8px rgba(0,0,0,.7);
+  }
+  #msgbar {
+    position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,.65); padding: 4px 12px; border-radius: 12px; font-size: 12px;
+    color: #ffe; white-space: nowrap; opacity: 0; transition: opacity .2s; pointer-events: none;
+  }
+  #hint { font-size: 12px; color: #b8a888; text-align: center; max-width: min(92vmin, 760px); line-height: 1.6; }
+  #hint kbd { background: #3a2c1e; border: 1px solid #5a4632; border-radius: 4px; padding: 1px 6px; font-family: monospace; color: #e8c87a; }
+  .overlay {
+    position: absolute; inset: 0; background: rgba(10,8,6,.92); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px; z-index: 10;
+    overflow-y: auto;
+  }
+  .overlay h1 { font-size: 28px; color: #e8c87a; text-shadow: 0 2px 0 #000; }
+  .overlay p { font-size: 14px; line-height: 1.8; color: #d8c8a8; max-width: 360px; }
+  .overlay .big { font-size: 16px; color: #fff; }
+  .overlay .small { font-size: 12px; color: #b8a888; }
+  .btn {
+    background: #c8842a; color: #1a1410; border: none; padding: 12px 28px; font-size: 16px; font-weight: 700;
+    border-radius: 8px; cursor: pointer; letter-spacing: 1px; box-shadow: 0 4px 0 #8a5a18; transition: transform .05s;
+  }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #8a5a18; }
+  .inv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; font-size: 14px; color: #e8d8b8; }
+  .inv-grid b { color: #e8c87a; }
+  .craft { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; }
+  .cbtn {
+    background: #3a2c1e; color: #f0e6d2; border: 1px solid #5a4632; padding: 9px 16px; border-radius: 8px;
+    cursor: pointer; font-size: 13px; font-weight: 600;
+  }
+  .cbtn:hover { background: #4a3828; }
+  .cbtn:disabled { opacity: .4; cursor: not-allowed; }
+  .cbtn.active { background: #c8842a; color: #1a1410; border-color: #c8842a; }
+  .hidden { display: none !important; }
+  .shop { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
+  .shop-title { font-size: 13px; color: #e8c87a; }
+  .slots { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 360px; }
+  .slot { display: flex; flex-direction: column; gap: 6px; align-items: center; background: #2a2018; border: 1px solid #4a3a28; border-radius: 8px; padding: 10px 14px; }
+  .slot-name { color: #e8c87a; font-weight: 700; font-size: 15px; }
+  .slot-info { color: #d8c8a8; font-size: 12px; }
+  .slot .craft { justify-content: center; }
+  /* 按键说明面板 */
+  .keybinds { width: 100%; max-width: 420px; margin-top: 2px; }
+  .keybinds-toggle {
+    background: #2a2018; color: #e8c87a; border: 1px solid #5a4632; border-radius: 8px;
+    padding: 8px 16px; cursor: pointer; font-size: 13px; font-weight: 600; width: 100%;
+    text-align: center; transition: background .15s;
+  }
+  .keybinds-toggle:hover { background: #3a2c1e; }
+  .keybinds-body {
+    display: none; margin-top: 8px; background: #221810; border: 1px solid #4a3a28;
+    border-radius: 8px; padding: 12px 16px; font-size: 12px; line-height: 1.8; color: #d8c8a8;
+  }
+  .keybinds-body.open { display: block; }
+  .keybinds-body kbd {
+    background: #3a2c1e; border: 1px solid #5a4632; border-radius: 4px; padding: 1px 6px;
+    font-family: monospace; color: #e8c87a; font-size: 11px;
+  }
+  .keybinds-body .kb-row { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+  .keybinds-body .kb-keys { display: flex; gap: 4px; min-width: 90px; flex-shrink: 0; }
+  .keybinds-body .kb-desc { color: #b8a888; }
+  .keybinds-body .kb-section { color: #e8c87a; font-weight: 700; margin-top: 8px; font-size: 12px; }
+  .keybinds-body .kb-section:first-child { margin-top: 0; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="title">部落生存 · TRIBAL SURVIVAL</div>
+  <div id="hud">
+    <div class="stat">🌲 木 <b id="s-wood">0</b></div>
+    <div class="stat">⛰ 石 <b id="s-stone">0</b></div>
+    <div class="stat">🧱 强墙 <b id="s-wall">0</b></div>
+    <div class="stat">🔫 枪 <b id="s-gun">0</b></div>
+    <div class="stat">❤ 生命 <b id="s-hp">-5</b></div>
+    <div class="stat">🏠 基地 <b id="s-base">--</b></div>
+    <div class="stat">⚔ 波次 <b id="s-wave">6</b></div>
+    <div class="stat">👹 敌 <b id="s-enemy">27 ×1.05 (👑5)</b></div>
+    <div class="stat">💀 击杀 <b id="s-kill">0</b></div>
+    <div class="stat">💰 币 <b id="s-coin">3</b></div>
+  </div>
+  <div id="stage">
+    <canvas id="view" width="960" height="960"></canvas>
+    <canvas id="minimap" width="100" height="100"></canvas>
+    <div id="msgbar" style="opacity: 0;">⚠ Boss 来袭！</div>
+
+    <div id="start" class="overlay">
+      <h1>部落生存</h1>
+      <p class="big">砍树采石 · 建基地 · 撑过敌族进攻</p>
+      <p>世界 100×100，视野 10×10（全屏时自动适配屏幕）。<b>敌人 3 分钟后才来袭</b>（保护期内不攒币），先囤木材、造合成台/强化墙/尖刺墙，<br>再做枪装在墙上自动防守。保护期内采集<b>浆果丛可回血</b>。<b>每波会出 Boss（3 倍属性）</b>，击杀 Boss +5 金币。商店有 4 种炮塔可买。下方<b>永久升级</b>用金币购买、跨存档共享，开新局即生效。<b>共 3 个存档槽。</b></p>
+      <div id="slots"><div class="slot"><div class="slot-name">第 1 槽</div><div class="slot-info">空槽</div><div class="craft"><button class="btn">开始新游戏</button></div></div><div class="slot"><div class="slot-name">第 2 槽</div><div class="slot-info">空槽</div><div class="craft"><button class="btn">开始新游戏</button></div></div><div class="slot"><div class="slot-name">第 3 槽</div><div class="slot-info">空槽</div><div class="craft"><button class="btn">开始新游戏</button></div></div></div>
+      <div class="shop" id="meta-shop">
+        <div class="shop-title">💰 永久升级 · 金币 <b id="m-coin">3</b>（影响每个新存档）</div>
+        <div class="craft">
+          <button class="cbtn" id="m-wood" disabled="">木产量 +0.5（Lv0，6币）</button>
+          <button class="cbtn" id="m-stone" disabled="">石产量 +0.5（Lv0，6币）</button>
+          <button class="cbtn" id="m-gun" disabled="">枪伤害 +25%（Lv0，10币）</button>
+        </div>
+        <div class="craft">
+          <button class="cbtn" id="m-buygun" disabled="">买强化枪（20 币）</button>
+          <button class="cbtn" id="m-buyshotgun" disabled="">买散射枪（30 币）</button>
+          <button class="cbtn" id="m-buyfrost" disabled="">买冰冻枪（35 币）</button>
+        </div>
+        <div class="craft">
+          <button class="cbtn" id="m-gunmode">装枪类型：普通</button>
+        </div>
+        <p class="small">升级永久保存，开新存档即带上升级；金币靠生存累积（保护期后每 10 秒 +1），跨存档共享。游戏中仍会攒币，但升级只能在主页进行。</p>
+      </div>
+      <div class="keybinds">
+        <button class="keybinds-toggle" id="kb-toggle">🎮 按键说明（点击展开 / 收起）</button>
+        <div class="keybinds-body" id="kb-body">
+          <div class="kb-section">移动 &amp; 采集</div>
+          <div class="kb-row"><div class="kb-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div><div class="kb-desc">移动（也支持方向键）</div></div>
+          <div class="kb-row"><div class="kb-keys"><kbd>朝方向推</kbd></div><div class="kb-desc">撞树 = 砍树 · 撞石 = 采石 · 撞敌人 = 攻击 · 撞浆果丛 = 回血</div></div>
+          <div class="kb-section">建造（鼠标悬停目标格）</div>
+          <div class="kb-row"><div class="kb-keys"><kbd>B</kbd></div><div class="kb-desc">建基地（50 木）</div></div>
+          <div class="kb-row"><div class="kb-keys"><kbd>F</kbd></div><div class="kb-desc">放墙 / 强化墙（优先强化墙）</div></div>
+          <div class="kb-row"><div class="kb-keys"><kbd>G</kbd></div><div class="kb-desc">放木门 / 开关门（15 木）</div></div>
+          <div class="kb-row"><div class="kb-keys"><kbd>V</kbd></div><div class="kb-desc">放尖刺墙（8 木，反伤敌人）</div></div>
+          <div class="kb-row"><div class="kb-keys"><kbd>T</kbd></div><div class="kb-desc">在墙上装枪（自动射击）</div></div>
+          <div class="kb-row"><div class="kb-keys"><kbd>H</kbd></div><div class="kb-desc">放不可破坏方块（1000 木 + 1000 石）</div></div>
+          <div class="kb-section">鼠标操作</div>
+          <div class="kb-row"><div class="kb-keys"><kbd>鼠标移动</kbd></div><div class="kb-desc">选格子（高亮显示）</div></div>
+          <div class="kb-row"><div class="kb-keys"><kbd>左键</kbd></div><div class="kb-desc">放置上次选中的建筑</div></div>
+          <div class="kb-row"><div class="kb-keys"><kbd>右键 / X</kbd></div><div class="kb-desc">拆除结构（返还材料）</div></div>
+          <div class="kb-section">界面 &amp; 系统</div>
+          <div class="kb-row"><div class="kb-keys"><kbd>E</kbd></div><div class="kb-desc">打开 / 关闭背包（合成、速度、存档）</div></div>
+          <div class="kb-row"><div class="kb-keys"><kbd>P</kbd></div><div class="kb-desc">保存进度</div></div>
+          <div class="kb-row"><div class="kb-keys"><kbd>K</kbd></div><div class="kb-desc">暂停 / 继续</div></div>
+          <div class="kb-row"><div class="kb-keys"><kbd>ESC</kbd></div><div class="kb-desc">关背包 / 保存并返回主页面</div></div>
+          <div class="kb-row"><div class="kb-keys"><kbd>⛶ 全屏</kbd></div><div class="kb-desc">左上角按钮切换全屏</div></div>
+        </div>
+      </div>
+      <button class="cbtn" id="btn-dl-start">下载游戏文件</button>
+    </div>
+
+    <div id="inv" class="overlay hidden">
+      <h1>背包 / 合成 / 设置</h1>
+      <div class="inv-grid">
+        <div>木材：<b id="i-wood">0</b></div>
+        <div>石头：<b id="i-stone">0</b></div>
+        <div>合成台：<b id="i-table">无</b></div>
+        <div>强化墙：<b id="i-swall">0</b></div>
+        <div>枪（可装）：<b id="i-gun">0</b></div>
+        <div>已装炮塔：<b id="i-mg">0</b></div>
+        <div>木加成：<b id="i-wm">×1.0</b></div>
+        <div>石加成：<b id="i-sm">×1.0</b></div>
+        <div>枪伤害：<b id="i-gm">×1.00</b></div>
+        <div>强化枪：<b id="i-pg">0</b></div>
+        <div>散射枪：<b id="i-sg">0</b></div>
+        <div>冰冻枪：<b id="i-fg">0</b></div>
+      </div>
+      <div class="craft">
+        <button class="cbtn" id="c-table" disabled="">合成台（4 木）</button>
+        <button class="cbtn" id="c-swall" disabled="">强化墙（10木+5石，需合成台）</button>
+        <button class="cbtn" id="c-gun" disabled="">枪（10木+10石）</button>
+      </div>
+      <p class="small">枪需在库存合成，再按 <b>T</b> 装在墙/强化墙/尖刺墙上自动射击</p>
+      <!-- 升级已移至主页（开始界面）的「永久升级」面板 -->
+      <div class="craft">
+        <span>速度：</span>
+        <button class="cbtn" id="sp-1">1x</button>
+        <button class="cbtn" id="sp-2">2x</button>
+        <button class="cbtn" id="sp-3">3x</button>
+        <button class="cbtn" id="sp-5">5x</button>
+        <button class="cbtn active" id="sp-20">20x</button>
+      </div>
+      <div class="craft">
+        <button class="cbtn" id="b-save">保存进度（P）</button>
+        <button class="cbtn" id="b-download">下载游戏</button>
+        <button class="cbtn" id="b-menu">返回菜单</button>
+        <button class="cbtn" id="b-close">关闭（E / ESC）</button>
+      </div>
+    </div>
+
+    <div id="over" class="overlay hidden">
+      <h1 id="over-title">部落沦陷</h1>
+      <p id="over-stats">你被敌族击败<br><br>存活 <b>217</b> 秒 · 撑过 <b>6</b> 波<br>击杀 <b>0</b> · 采集木材 <b>0</b></p>
+      <button class="btn" id="btn-restart">再来一局</button>
+    </div>
+    <button id="btn-fs" class="fs-btn" title="全屏 / 退出全屏">⛶ 全屏</button>
+  </div>
+  <div id="hint">
+    移动 <kbd>WASD</kbd>/方向键 · 朝方向推 = 砍树/攻击 ·
+    建基地 <kbd>B</kbd> · 墙/强墙 <kbd>F</kbd> · 木门 <kbd>G</kbd> · 尖刺墙 <kbd>V</kbd> · 装枪 <kbd>T</kbd> · 不可破坏块 <kbd>H</kbd> ·
+    鼠标选格子、<b>左键放置</b> · <b>右键 / X 拆除</b>返还材料 · 背包 <kbd>E</kbd> · 存档 <kbd>P</kbd> · 暂停 <kbd>K</kbd> · 返回主页 <kbd>ESC</kbd> · 金币在主页做永久升级（影响新存档）
+  </div>
+</div>
+
+<script>
+"use strict";
+(function () {
+  // ---------- 配置 ----------
+  const GRID = 100, CELL_BASE = 96, CENTER = Math.floor(GRID / 2);
+  const VIEW_NORMAL = 10; // 非全屏 10×10
+  let CELL = CELL_BASE;
+  let VIEW_W = VIEW_NORMAL, VIEW_H = VIEW_NORMAL;
+  let CANVAS_W = VIEW_W * CELL, CANVAS_H = VIEW_H * CELL;
+  let isFs = false;
+  const T_GRASS = 0, T_TREE = 1, T_STONE = 2, T_WATER = 3, T_BUSH = 4, T_BASE = 5, T_WALL = 6, T_SWALL = 7, T_DOOR = 8, T_SPIKE = 9, T_UNBREAK = 10;
+
+  const PLAYER_HP = 100, NPC_HP = 30;
+  const NPC_DMG_PLAYER = 8, NPC_DMG_BASE = 6, NPC_DMG_WALL = 12, PLAYER_DMG = 20;
+  const BASE_HP = 300, WALL_HP = 100, SWALL_HP = 250, DOOR_HP = 120, SPIKE_HP = 80;
+  const COST_BASE = 50, COST_WALL = 10, COST_SWL = 10, COST_SWS = 5;
+  const COST_TABLE = 4, COST_DOOR = 15, COST_SPIKE = 8, COST_GUN_W = 10, COST_GUN_S = 10;
+  const SPIKE_DMG = 10, GUN_DMG = 15, GUN_CD = 0.4, GUN_RANGE = 7;
+  // 散射枪：短射程、高伤害、扇形打多个敌人
+  const SHOTGUN_DMG = 30, SHOTGUN_CD = 0.8, SHOTGUN_RANGE = 4, SHOTGUN_TARGETS = 3;
+  const COST_SHOTGUN_W = 20, COST_SHOTGUN_S = 15;
+  // 冰冻枪：减速被击中的敌人
+  const FROST_DMG = 8, FROST_CD = 0.5, FROST_RANGE = 6, FROST_SLOW = 0.5, FROST_DURATION = 2;
+  const COST_FROST_W = 15, COST_FROST_S = 20;
+  const INITIAL_SPAWN = 180; // 敌人 3 分钟后才来
+  const MOVE_CD = 0.12, NPC_MOVE_CD = 0.45, NPC_ATK_CD = 1.0, MAX_NPC = 60;
+  const PLAYER_SPEED = 7; // 玩家连续移动速度（格/秒）：越大越顺滑敏捷
+
+  // ---------- 升级 / 商店 ----------
+  const COIN_PERIOD = 10;            // 每存活 10 秒 +1 币（保护期后）
+  const COST_UNBREAK_W = 1000, COST_UNBREAK_S = 1000; // 不可破坏方块造价
+  const GUN_DMG_P = 40, GUN_CD_P = 0.3, GUN_RANGE_P = 10; // 强化枪（更猛更远更快）
+  // 升级费用（随等级递增）
+  const woodCost = (lv) => 6 + lv * 4;
+  const stoneCost = (lv) => 6 + lv * 4;
+  const gunCost = (lv) => 10 + lv * 8;
+  const PREMIUM_GUN_COST = 20;
+  const SHOTGUN_COST = 30;   // 商店买散射枪
+  const FROST_COST = 35;     // 商店买冰冻枪
+  const woodMult = (lv) => 1 + 0.5 * lv;   // 木产量倍率
+  const stoneMult = (lv) => 1 + 0.5 * lv;  // 石产量倍率
+  const gunDmgMult = (lv) => 1 + 0.25 * lv; // 枪伤害倍率
+
+  // 敌人随波次增强：每过一回合（波次）变得 1% 更强（复利式，逐波累积）
+  // 第 1 波为基准（×1），第 2 波 ×1.01，第 3 波 ×1.01²…… 影响生命、各项伤害与数量
+  const ENEMY_GROWTH = 0.01;
+  function enemyMult(w) { return Math.pow(1 + ENEMY_GROWTH, Math.max(0, w - 1)); }
+
+  // ---------- 状态 ----------
+  let tiles, hp;
+  let player, base, npcs;
+  let state = "start";
+  let wave, spawnTimer, elapsed, kills, woodGathered;
+  let camX, camY, msgText = "", msgTimer = 0, lastDir = [0, 1], moveTimer = 0, actionCd = 0, keys = {};
+  let invOpen = false, hasTable = false, strongWalls = 0, doorOpen = {}, paused = false;
+  let guns = [], gunOn = {}, gunsCrafted = 0, speed = 1;
+  let coins = 0, coinTimer = 0, woodLvl = 0, stoneLvl = 0, gunLvl = 0, premiumGuns = 0, shotgunGuns = 0, frostGuns = 0, gunMode = "normal";
+  let currentSlot = null; // 当前使用的存档槽（1/2/3）
+  const SAVE_PREFIX = "tribal_save_";
+
+  // ---------- 永久升级（跨存档共享，主页面购买，新存档继承） ----------
+  const META_KEY = "tribal_meta";
+  let meta = { coins: 0, woodLvl: 0, stoneLvl: 0, gunLvl: 0, premiumGuns: 0, shotgunGuns: 0, frostGuns: 0, gunMode: "normal" };
+  function loadMeta() { try { const r = localStorage.getItem(META_KEY); if (r) { const d = JSON.parse(r); meta = Object.assign(meta, d); } } catch (e) {} }
+  function saveMeta() { try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch (e) {} }
+  let mouse = { x: CANVAS_W / 2, y: CANVAS_H / 2 }, lastBuild = null;
+
+  const idx = (x, y) => y * GRID + x;
+  const inBounds = (x, y) => x >= 0 && y >= 0 && x < GRID && y < GRID;
+
+  // ---------- 画布 ----------
+  const canvas = document.getElementById("view");
+  const ctx = canvas.getContext("2d");
+  const mini = document.getElementById("minimap");
+  const mctx = mini.getContext("2d");
+  let miniTerrain = null;
+
+  // ---------- 音效 ----------
+  let actx = null;
+  function beep(freq, dur, type) {
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || "square"; o.frequency.value = freq;
+      g.gain.value = 0.04; o.connect(g); g.connect(actx.destination);
+      o.start(); g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur); o.stop(actx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  // ---------- 世界生成 ----------
+  function genWorld() {
+    tiles = new Uint8Array(GRID * GRID);
+    hp = new Uint8Array(GRID * GRID);
+    for (let i = 0; i < 5; i++) blob(rand(8, GRID - 8), rand(8, GRID - 8), rand(4, 7), T_WATER, 0, true);
+    for (let i = 0; i < 28; i++) blob(rand(4, GRID - 4), rand(4, GRID - 4), rand(2, 4), T_TREE, 4, true);
+    for (let i = 0; i < 10; i++) blob(rand(4, GRID - 4), rand(4, GRID - 4), rand(2, 3), T_STONE, 3, true);
+    for (let i = 0; i < 70; i++) {
+      const x = rand(2, GRID - 2), y = rand(2, GRID - 2);
+      if (tiles[idx(x, y)] === T_GRASS) { tiles[idx(x, y)] = T_BUSH; hp[idx(x, y)] = 2; }
+    }
+    for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+      const x = CENTER + dx, y = CENTER + dy;
+      if (inBounds(x, y)) { tiles[idx(x, y)] = T_GRASS; hp[idx(x, y)] = 0; }
+    }
+    buildMiniTerrain();
+  }
+
+  function blob(cx, cy, r, type, hpVal, avoidCenter) {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d > r) continue;
+      const x = cx + dx, y = cy + dy;
+      if (!inBounds(x, y)) continue;
+      if (avoidCenter && Math.abs(x - CENTER) <= 5 && Math.abs(y - CENTER) <= 5) continue;
+      const p = 1 - d / (r + 0.5);
+      if (Math.random() < p) {
+        if (type === T_TREE && tiles[idx(x, y)] === T_WATER) continue;
+        tiles[idx(x, y)] = type; hp[idx(x, y)] = hpVal;
+      }
+    }
+  }
+
+  function buildMiniTerrain() {
+    miniTerrain = document.createElement("canvas");
+    miniTerrain.width = GRID; miniTerrain.height = GRID;
+    const c = miniTerrain.getContext("2d");
+    const img = c.createImageData(GRID, GRID);
+    const colors = {
+      [T_GRASS]: [74, 124, 63], [T_TREE]: [34, 78, 40], [T_STONE]: [120, 120, 128],
+      [T_WATER]: [40, 90, 150], [T_BUSH]: [60, 110, 55], [T_BASE]: [200, 132, 42],
+      [T_WALL]: [150, 140, 130], [T_SWALL]: [110, 110, 135], [T_DOOR]: [150, 110, 60], [T_SPIKE]: [120, 70, 70], [T_UNBREAK]: [70, 70, 85],
+    };
+    for (let i = 0; i < GRID * GRID; i++) {
+      const col = colors[tiles[i]] || colors[T_GRASS];
+      const v = (Math.random() * 16) | 0;
+      img.data[i * 4] = col[0] + v; img.data[i * 4 + 1] = col[1] + v; img.data[i * 4 + 2] = col[2] + v; img.data[i * 4 + 3] = 255;
+    }
+    c.putImageData(img, 0, 0);
+  }
+
+  function rand(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+
+  // ---------- 初始化 ----------
+  function init() {
+    genWorld();
+    player = { x: CENTER, y: CENTER, rx: CENTER, ry: CENTER, hp: PLAYER_HP, wood: 0, stone: 0 };
+    base = { built: false, x: 0, y: 0, hp: BASE_HP };
+    npcs = [];
+    wave = 0; spawnTimer = INITIAL_SPAWN; elapsed = 0; kills = 0; woodGathered = 0;
+    camX = player.x; camY = player.y; lastDir = [0, 1]; moveTimer = 0; actionCd = 0;
+    invOpen = false; hasTable = false; strongWalls = 0; doorOpen = {};
+    guns = []; gunOn = {}; gunsCrafted = 0; speed = 1; lastBuild = null;
+    coins = meta.coins; coinTimer = 0; woodLvl = meta.woodLvl; stoneLvl = meta.stoneLvl; gunLvl = meta.gunLvl; premiumGuns = meta.premiumGuns; shotgunGuns = meta.shotgunGuns || 0; frostGuns = meta.frostGuns || 0; gunMode = meta.gunMode;
+  }
+
+  function setMsg(t) { msgText = t; msgTimer = 2.2; const m = document.getElementById("msgbar"); m.textContent = t; m.style.opacity = 1; }
+
+  // ---------- 鼠标 -> 格子 ----------
+  function hoverTile() {
+    return {
+      x: Math.round(camX + (mouse.x - CANVAS_W / 2) / CELL),
+      y: Math.round(camY + (mouse.y - CANVAS_H / 2) / CELL),
+    };
+  }
+
+  // ---------- 玩家连续（平滑）移动 ----------
+  // 玩家坐标为浮点，每帧按方向平滑推进；所有格子逻辑用「取整后的格子」对接
+  function interactNeighbor(tx, ty) {
+    if (!inBounds(tx, ty)) return true; // 世界边界阻挡
+    const t = tiles[idx(tx, ty)];
+    if (t === T_TREE || t === T_STONE || t === T_BUSH) {
+      if (actionCd <= 0) { gatherAt(tx, ty); actionCd = 0.2; } // 砍/采（带冷却，不会逐帧触发）
+      return true; // 资源格阻挡并触发采集
+    }
+    const npc = npcs.find(n => !n.dead && n.x === tx && n.y === ty);
+    if (npc) { if (actionCd <= 0) { attackNpc(npc); actionCd = 0.2; } return true; }
+    if (t === T_DOOR && doorOpen[idx(tx, ty)]) return false; // 开着的门可通行
+    if (t === T_WATER || t === T_WALL || t === T_SWALL || t === T_BASE || t === T_DOOR || t === T_SPIKE || t === T_UNBREAK) return true;
+    return false; // 草地等可通行
+  }
+  function tryMoveAxis(dx, dy, amount) {
+    const cx = Math.round(player.x), cy = Math.round(player.y);
+    const tx = cx + dx, ty = cy + dy;
+    const blocked = interactNeighbor(tx, ty);
+    if (dx !== 0) {
+      if (blocked) {
+        const limit = cx + 0.5 * dx - 0.001 * dx; // 停在格子边界，不穿墙
+        player.x = dx > 0 ? Math.min(player.x + amount, limit) : Math.max(player.x - amount, limit);
+      } else {
+        player.x = Math.max(0, Math.min(GRID - 1, player.x + dx * amount));
+      }
+    }
+    if (dy !== 0) {
+      if (blocked) {
+        const limit = cy + 0.5 * dy - 0.001 * dy;
+        player.y = dy > 0 ? Math.min(player.y + amount, limit) : Math.max(player.y - amount, limit);
+      } else {
+        player.y = Math.max(0, Math.min(GRID - 1, player.y + dy * amount));
+      }
+    }
+  }
+  function movePlayer(dt) {
+    let dx = 0, dy = 0;
+    if (keys.up) dy = -1; else if (keys.down) dy = 1;
+    else if (keys.left) dx = -1; else if (keys.right) dx = 1;
+    if (dx === 0 && dy === 0) return;
+    lastDir = [dx, dy];
+    let amount = PLAYER_SPEED * dt;
+    // 高速（如 20x）时单帧位移很大，拆成小步逐步检测碰撞，避免穿墙
+    const STEP = 0.4;
+    while (amount > 0) {
+      const step = Math.min(amount, STEP);
+      if (dx !== 0) tryMoveAxis(dx, 0, step);
+      if (dy !== 0) tryMoveAxis(0, dy, step);
+      amount -= step;
+    }
+  }
+  function gatherAt(tx, ty) {
+    const i = idx(tx, ty);
+    const t = tiles[i];
+    if (t === T_TREE) {
+      const g = 2 * woodMult(woodLvl);
+      hp[i]--; player.wood += g; woodGathered += g; beep(220, 0.07, "sawtooth");
+      if (hp[i] <= 0) { tiles[i] = T_GRASS; const f = 2 * woodMult(woodLvl); player.wood += f; woodGathered += f; setMsg("砍倒一棵树 +" + Math.round(4 * woodMult(woodLvl)) + " 木"); }
+      refreshMini(tx, ty, T_GRASS);
+    } else if (t === T_STONE) {
+      const g = 1 * stoneMult(stoneLvl);
+      hp[i]--; player.stone += g; beep(160, 0.07, "square");
+      if (hp[i] <= 0) { tiles[i] = T_GRASS; const f = 2 * stoneMult(stoneLvl); player.stone += f; setMsg("采完矿石 +" + Math.round(3 * stoneMult(stoneLvl)) + " 石"); }
+      refreshMini(tx, ty, T_GRASS);
+    } else if (t === T_BUSH) {
+      hp[i]--;
+      if (hp[i] <= 0) {
+        tiles[i] = T_GRASS;
+        const heal = 30;
+        player.hp = Math.min(PLAYER_HP, player.hp + heal);
+        setMsg("采到浆果 🫐 回复生命 +" + heal);
+        refreshMini(tx, ty, T_GRASS);
+      }
+    }
+  }
+
+  function attackNpc(npc) { npc.hp -= PLAYER_DMG; beep(440, 0.06, "square"); if (npc.hp <= 0) killNpc(npc); }
+  function killNpc(npc) { if (npc.dead) return; npc.dead = true; kills++; if (npc.boss) { meta.coins += 5; coins = meta.coins; setMsg("🏆 Boss 击杀！+5 金币"); beep(880, 0.3, "triangle"); } }
+
+  // ---------- 建造（跟随鼠标） ----------
+  function placeBase() {
+    const { x: nx, y: ny } = hoverTile();
+    if (!inBounds(nx, ny)) { setMsg("无法在此建造"); return; }
+    if (base.built) { setMsg("已有基地"); return; }
+    if (nx === player.x && ny === player.y) { setMsg("不能建在自己脚下"); return; }
+    if (tiles[idx(nx, ny)] !== T_GRASS) { setMsg("需要在空地建造"); return; }
+    if (player.wood < COST_BASE) { setMsg("木材不足（需 " + COST_BASE + "）"); return; }
+    player.wood -= COST_BASE; base.built = true; base.x = nx; base.y = ny; base.hp = BASE_HP;
+    tiles[idx(nx, ny)] = T_BASE; refreshMini(nx, ny, T_BASE);
+    setMsg("基地建成！敌族会来进攻"); beep(330, 0.18, "triangle");
+  }
+  function placeWall() {
+    const { x: nx, y: ny } = hoverTile();
+    if (!inBounds(nx, ny)) { setMsg("无法在此建造"); return; }
+    if (nx === player.x && ny === player.y) { setMsg("不能建在自己脚下"); return; }
+    if (tiles[idx(nx, ny)] !== T_GRASS) { setMsg("需要在空地建造"); return; }
+    if (strongWalls > 0) {
+      strongWalls--; tiles[idx(nx, ny)] = T_SWALL; hp[idx(nx, ny)] = SWALL_HP;
+      refreshMini(nx, ny, T_SWALL); setMsg("强化墙 +1"); beep(300, 0.1, "square");
+    } else if (player.wood >= COST_WALL) {
+      player.wood -= COST_WALL; tiles[idx(nx, ny)] = T_WALL; hp[idx(nx, ny)] = WALL_HP;
+      refreshMini(nx, ny, T_WALL); setMsg("围墙 +1"); beep(300, 0.1, "square");
+    } else setMsg("木材不足（需 " + COST_WALL + "）");
+  }
+  function placeSpike() {
+    const { x: nx, y: ny } = hoverTile();
+    if (!inBounds(nx, ny)) { setMsg("无法在此建造"); return; }
+    if (nx === player.x && ny === player.y) { setMsg("不能建在自己脚下"); return; }
+    if (tiles[idx(nx, ny)] !== T_GRASS) { setMsg("需要在空地建造"); return; }
+    if (player.wood < COST_SPIKE) { setMsg("木材不足（需 " + COST_SPIKE + "）"); return; }
+    player.wood -= COST_SPIKE; tiles[idx(nx, ny)] = T_SPIKE; hp[idx(nx, ny)] = SPIKE_HP;
+    refreshMini(nx, ny, T_SPIKE); setMsg("尖刺墙 +1（反伤敌人）"); beep(260, 0.1, "square");
+  }
+  function placeUnbreak() {
+    const { x: nx, y: ny } = hoverTile();
+    if (!inBounds(nx, ny)) { setMsg("无法在此建造"); return; }
+    if (nx === Math.round(player.x) && ny === Math.round(player.y)) { setMsg("不能建在自己脚下"); return; }
+    if (tiles[idx(nx, ny)] !== T_GRASS) { setMsg("需要在空地建造"); return; }
+    if (player.wood < COST_UNBREAK_W || player.stone < COST_UNBREAK_S) { setMsg("材料不足（需 1000木+1000石）"); return; }
+    player.wood -= COST_UNBREAK_W; player.stone -= COST_UNBREAK_S;
+    tiles[idx(nx, ny)] = T_UNBREAK; hp[idx(nx, ny)] = 255;
+    refreshMini(nx, ny, T_UNBREAK); setMsg("不可破坏方块 +1（1000木+1000石）"); beep(300, 0.1, "square");
+  }
+  function interactDoor() {
+    const { x: nx, y: ny } = hoverTile();
+    if (!inBounds(nx, ny)) { setMsg("无法操作"); return; }
+    const t = tiles[idx(nx, ny)];
+    if (t === T_DOOR) {
+      doorOpen[idx(nx, ny)] = !doorOpen[idx(nx, ny)];
+      setMsg(doorOpen[idx(nx, ny)] ? "门已打开" : "门已关闭"); beep(300, 0.08, "square"); return;
+    }
+    if (nx === Math.round(player.x) && ny === Math.round(player.y)) { setMsg("不能建在自己脚下"); return; }
+    if (t !== T_GRASS) { setMsg("需要在空地建造门"); return; }
+    if (player.wood < COST_DOOR) { setMsg("木材不足（需 " + COST_DOOR + "）"); return; }
+    player.wood -= COST_DOOR; tiles[idx(nx, ny)] = T_DOOR; hp[idx(nx, ny)] = DOOR_HP;
+    doorOpen[idx(nx, ny)] = false; refreshMini(nx, ny, T_DOOR);
+    setMsg("木门 +1（按 G 开关）"); beep(300, 0.1, "square");
+  }
+  function mountGun() {
+    const { x: nx, y: ny } = hoverTile();
+    if (!inBounds(nx, ny)) { setMsg("无法操作"); return; }
+    const t = tiles[idx(nx, ny)];
+    if (t !== T_WALL && t !== T_SWALL && t !== T_SPIKE) { setMsg("枪需装在墙/强化墙/尖刺墙上"); return; }
+    if (gunOn[idx(nx, ny)]) { setMsg("这面墙已有枪"); return; }
+    const type = gunMode; // "normal" | "premium" | "shotgun" | "frost"
+    if (type === "premium") {
+      if (premiumGuns <= 0) { setMsg("没有强化枪（商店购买）"); return; }
+      premiumGuns--; guns.push({ x: nx, y: ny, cd: 0, beam: 0, tx: nx, ty: ny, type: "premium" }); gunOn[idx(nx, ny)] = true;
+      setMsg("已装强化枪（自动射击）"); beep(520, 0.12, "square"); renderInventory();
+    } else if (type === "shotgun") {
+      if (shotgunGuns <= 0) { setMsg("没有散射枪（商店购买）"); return; }
+      shotgunGuns--; guns.push({ x: nx, y: ny, cd: 0, beam: 0, tx: nx, ty: ny, type: "shotgun" }); gunOn[idx(nx, ny)] = true;
+      setMsg("已装散射枪（扇形群伤）"); beep(520, 0.12, "square"); renderInventory();
+    } else if (type === "frost") {
+      if (frostGuns <= 0) { setMsg("没有冰冻枪（商店购买）"); return; }
+      frostGuns--; guns.push({ x: nx, y: ny, cd: 0, beam: 0, tx: nx, ty: ny, type: "frost" }); gunOn[idx(nx, ny)] = true;
+      setMsg("已装冰冻枪（减速敌人）"); beep(520, 0.12, "square"); renderInventory();
+    } else {
+      if (gunsCrafted <= 0) { setMsg("没有可用的枪（库存合成）"); return; }
+      gunsCrafted--; guns.push({ x: nx, y: ny, cd: 0, beam: 0, tx: nx, ty: ny, type: "normal" }); gunOn[idx(nx, ny)] = true;
+      setMsg("已装枪（自动射击）"); beep(520, 0.12, "square"); renderInventory();
+    }
+  }
+  function removeGunAt(i) {
+    if (gunOn[i]) {
+      delete gunOn[i];
+      const gx = i % GRID, gy = (i / GRID) | 0;
+      guns = guns.filter(g => !(g.x === gx && g.y === gy));
+    }
+  }
+
+  // 拆除自己放的结构（X 键 / 右键），返还材料
+  function demolish() {
+    const { x: nx, y: ny } = hoverTile();
+    if (!inBounds(nx, ny)) return;
+    const i = idx(nx, ny);
+    const t = tiles[i];
+    let refunded = false;
+    if (t === T_WALL) { tiles[i] = T_GRASS; player.wood += COST_WALL; refunded = true; setMsg("拆除围墙 +" + COST_WALL + " 木"); }
+    else if (t === T_SWALL) { tiles[i] = T_GRASS; strongWalls++; refunded = true; setMsg("拆除强化墙（返还库存）"); }
+    else if (t === T_DOOR) { tiles[i] = T_GRASS; player.wood += COST_DOOR; doorOpen[i] = false; refunded = true; setMsg("拆除木门 +" + COST_DOOR + " 木"); }
+    else if (t === T_SPIKE) { tiles[i] = T_GRASS; player.wood += COST_SPIKE; refunded = true; setMsg("拆除尖刺墙 +" + COST_SPIKE + " 木"); }
+    else if (t === T_UNBREAK) { tiles[i] = T_GRASS; player.wood += COST_UNBREAK_W; player.stone += COST_UNBREAK_S; refunded = true; setMsg("拆除不可破坏方块（返还 1000木+1000石）"); }
+    else if (t === T_BASE) { tiles[i] = T_GRASS; player.wood += COST_BASE; base.built = false; refunded = true; setMsg("拆除基地 +" + COST_BASE + " 木"); }
+    else { setMsg("这里没有可拆除的结构"); return; }
+    if (gunOn[i]) {
+      delete gunOn[i];
+      const g = guns.find(gg => gg.x === nx && gg.y === ny);
+      guns = guns.filter(gg => !(gg.x === nx && gg.y === ny));
+      if (g && g.type === "premium") premiumGuns++; else if (g && g.type === "shotgun") shotgunGuns++; else if (g && g.type === "frost") frostGuns++; else if (g) gunsCrafted++;
+      setMsg("并拆下墙上的枪（已返还）");
+    }
+    refreshMini(nx, ny, T_GRASS);
+    beep(200, 0.08, "square");
+  }
+
+  // ---------- 合成 ----------
+  function craftTable() {
+    if (hasTable) { setMsg("已有合成台"); return; }
+    if (player.wood < COST_TABLE) { setMsg("木材不足（需 " + COST_TABLE + "）"); return; }
+    player.wood -= COST_TABLE; hasTable = true; setMsg("合成台已制作！可按 F 造强化墙"); beep(350, 0.18, "triangle"); renderInventory();
+  }
+  function craftSWall() {
+    if (!hasTable) { setMsg("需先造合成台"); return; }
+    if (player.wood < COST_SWL || player.stone < COST_SWS) { setMsg("材料不足（10木+5石）"); return; }
+    player.wood -= COST_SWL; player.stone -= COST_SWS; strongWalls++; setMsg("强化墙 +1（库存）"); beep(380, 0.12, "triangle"); renderInventory();
+  }
+  function craftGun() {
+    if (player.wood < COST_GUN_W || player.stone < COST_GUN_S) { setMsg("材料不足（10木+10石）"); return; }
+    player.wood -= COST_GUN_W; player.stone -= COST_GUN_S; gunsCrafted++; setMsg("枪 +1（按 T 装在墙上）"); beep(560, 0.14, "triangle"); renderInventory();
+  }
+
+  function refreshMini(x, y, type) {
+    if (!miniTerrain) return;
+    const c = miniTerrain.getContext("2d");
+    const colors = {
+      [T_GRASS]: [74, 124, 63], [T_TREE]: [34, 78, 40], [T_STONE]: [120, 120, 128],
+      [T_WATER]: [40, 90, 150], [T_BUSH]: [60, 110, 55], [T_BASE]: [200, 132, 42],
+      [T_WALL]: [150, 140, 130], [T_SWALL]: [110, 110, 135], [T_DOOR]: [150, 110, 60], [T_SPIKE]: [120, 70, 70], [T_UNBREAK]: [70, 70, 85],
+    };
+    const col = colors[type] || colors[T_GRASS];
+    c.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`; c.fillRect(x, y, 1, 1);
+  }
+
+  // ---------- 敌人 ----------
+  function spawnWave() {
+    wave++;
+    // 数量也随波次 +1%（复利）
+    const base = Math.min(2 + Math.floor(wave / 3), 8);
+    const count = Math.ceil(base * enemyMult(wave));
+    for (let i = 0; i < count && npcs.length < MAX_NPC; i++) spawnNpc(false);
+    // 每波生成 1 个 Boss（第 1 波不出 Boss）
+    if (wave >= 2) spawnNpc(true);
+  }
+  function spawnNpc(isBoss) {
+    const mult = enemyMult(wave); // 本波敌人的增强系数
+    const px = Math.round(player.x), py = Math.round(player.y);
+    const bx = base.built ? base.x : px, by = base.built ? base.y : py;
+    for (let tries = 0; tries < 40; tries++) {
+      const side = rand(0, 3); let x, y;
+      if (side === 0) { x = rand(0, GRID - 1); y = 0; }
+      else if (side === 1) { x = rand(0, GRID - 1); y = GRID - 1; }
+      else if (side === 2) { x = 0; y = rand(0, GRID - 1); }
+      else { x = GRID - 1; y = rand(0, GRID - 1); }
+      // 敌人不在玩家 / 基地 10 格内生成
+      if (Math.abs(x - px) + Math.abs(y - py) <= 10) continue;
+      if (Math.abs(x - bx) + Math.abs(y - by) <= 10) continue;
+      if (tiles[idx(x, y)] === T_GRASS && !npcs.some(n => n.x === x && n.y === y)) {
+        const hp = NPC_HP * mult * (isBoss ? 3 : 1);
+        npcs.push({ x, y, rx: x, ry: y, hp, cd: Math.random() * NPC_MOVE_CD, atk: 0, dead: false, mult, boss: !!isBoss });
+        if (isBoss) setMsg("⚠ Boss 来袭！");
+        return;
+      }
+    }
+  }
+  function attackWall(nx, ny, dmg) {
+    const i = idx(nx, ny);
+    if (tiles[i] === T_UNBREAK) return; // 不可破坏方块：对敌人伤害免疫
+    hp[i] -= dmg;
+    if (hp[i] <= 0) { tiles[i] = T_GRASS; removeGunAt(i); refreshMini(nx, ny, T_GRASS); }
+  }
+  function npcStep(npc) {
+    const px = Math.round(player.x), py = Math.round(player.y); // 玩家连续坐标 -> 取整格子
+    const tx = base.built ? base.x : px, ty = base.built ? base.y : py;
+    const dist = Math.abs(npc.x - tx) + Math.abs(npc.y - ty);
+    const mult = npc.mult || 1; // 本敌随波次增强的系数
+    const bossMult = npc.boss ? 3 : 1; // Boss 3 倍攻击
+    if (dist === 1) {
+      npc.atk -= NPC_ATK_CD;
+      if (npc.atk <= 0) {
+        npc.atk = NPC_ATK_CD;
+        if (base.built) {
+          base.hp -= NPC_DMG_BASE * mult * bossMult;
+          if (base.hp <= 0) { base.built = false; const i = idx(base.x, base.y); tiles[i] = T_GRASS; refreshMini(base.x, base.y, T_GRASS); gameOver("基地被摧毁"); }
+        } else {
+          player.hp -= NPC_DMG_PLAYER * mult * bossMult;
+          if (player.hp <= 0) gameOver("你被敌族击败");
+        }
+        beep(110, 0.12, "sawtooth");
+      }
+      return;
+    }
+    const dx = Math.sign(tx - npc.x), dy = Math.sign(ty - npc.y);
+    const cands = [];
+    if (dx !== 0) cands.push([dx, 0]);
+    if (dy !== 0) cands.push([0, dy]);
+    if (Math.random() < 0.5) cands.reverse();
+    for (const [mx, my] of cands) {
+      const nx = npc.x + mx, ny = npc.y + my;
+      if (!inBounds(nx, ny)) continue;
+      const t = tiles[idx(nx, ny)];
+      if (t === T_DOOR) {
+        if (!doorOpen[idx(nx, ny)]) {
+          npc.atk -= NPC_ATK_CD;
+          if (npc.atk <= 0) { npc.atk = NPC_ATK_CD; attackWall(nx, ny, NPC_DMG_WALL * mult * bossMult); }
+          return;
+        }
+      } else if (t === T_WALL || t === T_SWALL) {
+        npc.atk -= NPC_ATK_CD;
+        if (npc.atk <= 0) { npc.atk = NPC_ATK_CD; attackWall(nx, ny, NPC_DMG_WALL * mult * bossMult); }
+        return;
+      } else if (t === T_UNBREAK) {
+        return; // 不可破坏方块：阻挡敌人但不受伤害
+      } else if (t === T_SPIKE) {
+        npc.atk -= NPC_ATK_CD;
+        if (npc.atk <= 0) {
+          npc.atk = NPC_ATK_CD; attackWall(nx, ny, NPC_DMG_WALL * mult * bossMult);
+          npc.hp -= SPIKE_DMG; if (npc.hp <= 0) { killNpc(npc); return; }
+        }
+        return;
+      } else if (t === T_BASE) { npc.atk = 0; return; }
+      if (t === T_TREE || t === T_STONE || t === T_WATER) continue;
+      if (npcs.some(n => n !== npc && !n.dead && n.x === nx && n.y === ny)) continue;
+      if (nx === px && ny === py) continue;
+      npc.x = nx; npc.y = ny; return;
+    }
+    const r = [[1, 0], [-1, 0], [0, 1], [0, -1]][rand(0, 3)];
+    const nx = npc.x + r[0], ny = npc.y + r[1];
+    if (inBounds(nx, ny) && tiles[idx(nx, ny)] === T_GRASS && !(nx === px && ny === py)) { npc.x = nx; npc.y = ny; }
+  }
+
+  // ---------- 炮塔 ----------
+  function updateGuns(dt) {
+    for (const g of guns) {
+      if (g.beam > 0) g.beam -= dt;
+      g.cd -= dt;
+      if (g.cd <= 0) {
+        const type = g.type || "normal";
+        if (type === "shotgun") {
+          // 散射枪：短射程，同时打最多 SHOTGUN_TARGETS 个敌人
+          const dmg = SHOTGUN_DMG * gunDmgMult(gunLvl);
+          const targets = [];
+          for (const n of npcs) {
+            if (n.dead) continue;
+            const d = Math.hypot(n.x - g.x, n.y - g.y);
+            if (d <= SHOTGUN_RANGE) targets.push({ n, d });
+          }
+          targets.sort((a, b) => a.d - b.d);
+          const hit = targets.slice(0, SHOTGUN_TARGETS);
+          if (hit.length > 0) {
+            for (const t of hit) { t.n.hp -= dmg; if (t.n.hp <= 0) killNpc(t.n); }
+            g.beam = 0.12; g.tx = hit[0].n.x; g.ty = hit[0].n.y;
+            beep(380, 0.08, "square");
+            g.cd = SHOTGUN_CD;
+          } else g.cd = 0.2;
+        } else if (type === "frost") {
+          // 冰冻枪：打单个敌人并减速
+          const dmg = FROST_DMG * gunDmgMult(gunLvl);
+          let best = null, bd = FROST_RANGE;
+          for (const n of npcs) {
+            if (n.dead) continue;
+            const d = Math.hypot(n.x - g.x, n.y - g.y);
+            if (d <= bd) { bd = d; best = n; }
+          }
+          if (best) {
+            best.hp -= dmg; best.frost = FROST_DURATION; g.beam = 0.1; g.tx = best.x; g.ty = best.y;
+            beep(600, 0.06, "sine"); if (best.hp <= 0) killNpc(best);
+            g.cd = FROST_CD;
+          } else g.cd = 0.15;
+        } else {
+          // 普通枪 / 强化枪
+          const premium = type === "premium";
+          const dmg = (premium ? GUN_DMG_P : GUN_DMG) * gunDmgMult(gunLvl);
+          const cd0 = premium ? GUN_CD_P : GUN_CD;
+          const range = premium ? GUN_RANGE_P : GUN_RANGE;
+          let best = null, bd = range;
+          for (const n of npcs) {
+            if (n.dead) continue;
+            const d = Math.hypot(n.x - g.x, n.y - g.y);
+            if (d <= bd) { bd = d; best = n; }
+          }
+          if (best) {
+            best.hp -= dmg; g.beam = 0.08; g.tx = best.x; g.ty = best.y;
+            beep(720, 0.05, "square"); if (best.hp <= 0) killNpc(best);
+            g.cd = cd0;
+          } else g.cd = 0.15;
+        }
+      }
+    }
+  }
+
+  // ---------- 更新 ----------
+  function update(dt) {
+    elapsed += dt;
+    // 金币：度过 3 分钟保护期后，每存活 COIN_PERIOD 秒 +1 币
+    if (elapsed >= INITIAL_SPAWN) {
+      coinTimer += dt;
+      while (coinTimer >= COIN_PERIOD) { coinTimer -= COIN_PERIOD; meta.coins++; coins = meta.coins; }
+    }
+    const k = Math.min(1, dt * 14);
+    camX += (player.x - camX) * k; camY += (player.y - camY) * k;
+    player.rx = player.x; player.ry = player.y; // 玩家已连续移动，直接用作渲染坐标
+    for (const npc of npcs) { if (npc.dead) continue; npc.rx += (npc.x - npc.rx) * Math.min(1, dt * 12); npc.ry += (npc.y - npc.ry) * Math.min(1, dt * 12); }
+    if (player.hp < PLAYER_HP) player.hp = Math.min(PLAYER_HP, player.hp + dt * 1.5);
+    if (actionCd > 0) actionCd -= dt;
+    movePlayer(dt);
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) { spawnWave(); spawnTimer = Math.max(2.5, 7 - wave * 0.18); }
+    updateGuns(dt);
+    for (const npc of npcs) {
+      if (npc.dead) continue;
+      if (npc.frost > 0) npc.frost -= dt;
+      npc.cd -= dt;
+      if (npc.cd <= 0) {
+        const slowMult = npc.frost > 0 ? (1 / FROST_SLOW) : 1; // 被冰冻时移动 CD 变长（减速）
+        npc.cd = (npc.boss ? NPC_MOVE_CD * 1.5 : NPC_MOVE_CD) * slowMult;
+        npcStep(npc);
+      }
+    }
+    npcs = npcs.filter(n => !n.dead);
+    if (msgTimer > 0) { msgTimer -= dt; if (msgTimer <= 0) document.getElementById("msgbar").style.opacity = 0; }
+    updateHUD();
+  }
+
+  // ---------- 渲染 ----------
+  function render() {
+    ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+    ctx.fillStyle = "#0c0a08"; ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    const cx = Math.round(camX), cy = Math.round(camY);
+    const halfW = Math.ceil(VIEW_W / 2) + 1, halfH = Math.ceil(VIEW_H / 2) + 1;
+    for (let wy = cy - halfH; wy <= cy + halfH; wy++) for (let wx = cx - halfW; wx <= cx + halfW; wx++) {
+      const sx = (wx - camX) * CELL + CANVAS_W / 2 - CELL / 2;
+      const sy = (wy - camY) * CELL + CANVAS_H / 2 - CELL / 2;
+      if (wx < 0 || wy < 0 || wx >= GRID || wy >= GRID) continue;
+      drawTile(tiles[idx(wx, wy)], sx, sy, wx, wy);
+    }
+    for (const npc of npcs) if (!npc.dead) drawNpc(npc.rx, npc.ry, npc);
+    if (state === "play" && !invOpen) drawHighlight();
+    drawPlayer(player.rx, player.ry);
+    drawTurrets();
+    const grad = ctx.createRadialGradient(CANVAS_W / 2, CANVAS_H / 2, Math.min(CANVAS_W, CANVAS_H) * 0.35, CANVAS_W / 2, CANVAS_H / 2, Math.max(CANVAS_W, CANVAS_H) * 0.62);
+    grad.addColorStop(0, "rgba(0,0,0,0)"); grad.addColorStop(1, "rgba(0,0,0,0.55)");
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    ctx.strokeStyle = "rgba(0,0,0,0.12)"; ctx.lineWidth = 1;
+    for (let i = -halfW; i <= halfW; i++) {
+      const gx = (i - (camX - cx)) * CELL + CANVAS_W / 2;
+      ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, CANVAS_H); ctx.stroke();
+    }
+    for (let i = -halfH; i <= halfH; i++) {
+      const gy = (i - (camY - cy)) * CELL + CANVAS_H / 2;
+      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(CANVAS_W, gy); ctx.stroke();
+    }
+    drawMini();
+    if (state === "play" && paused) {
+      ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+      ctx.fillStyle = "#e8c87a"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.font = "bold " + Math.floor(CANVAS_W / 12) + "px sans-serif";
+      ctx.fillText("⏸ 已暂停", CANVAS_W / 2, CANVAS_H / 2 - CANVAS_W / 30);
+      ctx.font = Math.floor(CANVAS_W / 24) + "px sans-serif";
+      ctx.fillStyle = "#b8a888";
+      ctx.fillText("按 K 继续", CANVAS_W / 2, CANVAS_H / 2 + CANVAS_W / 30);
+    }
+  }
+
+  function drawHighlight() {
+    const h = hoverTile();
+    if (!inBounds(h.x, h.y)) return;
+    const sx = (h.x - camX) * CELL + CANVAS_W / 2 - CELL / 2;
+    const sy = (h.y - camY) * CELL + CANVAS_H / 2 - CELL / 2;
+    ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 2;
+    ctx.strokeRect(sx + 2, sy + 2, CELL - 4, CELL - 4);
+  }
+
+  function drawTile(t, sx, sy, wx, wy) {
+    const v = ((wx * 7 + wy * 13) % 5) * 6;
+    if (t === T_WATER) {
+      ctx.fillStyle = "#2860a0"; ctx.fillRect(sx, sy, CELL, CELL);
+      ctx.fillStyle = "rgba(255,255,255,0.12)";
+      ctx.fillRect(sx + 10, sy + 30 + (wx % 3) * 6, CELL - 40, 4);
+      ctx.fillRect(sx + 24, sy + 60 + (wy % 3) * 6, CELL - 50, 4);
+      return;
+    }
+    ctx.fillStyle = `rgb(${70 + v},${120 + v},${58 + v})`; ctx.fillRect(sx, sy, CELL, CELL);
+    if (t === T_TREE) {
+      ctx.fillStyle = "#5a3a1e"; ctx.fillRect(sx + CELL / 2 - 5, sy + CELL * 0.55, 10, CELL * 0.35);
+      ctx.beginPath(); ctx.arc(sx + CELL / 2, sy + CELL * 0.42, CELL * 0.34, 0, Math.PI * 2); ctx.fillStyle = "#1f5a28"; ctx.fill();
+      ctx.beginPath(); ctx.arc(sx + CELL / 2 - 8, sy + CELL * 0.36, CELL * 0.2, 0, Math.PI * 2); ctx.fillStyle = "#2e7a38"; ctx.fill();
+    } else if (t === T_STONE) {
+      ctx.fillStyle = "#8a8a92";
+      ctx.beginPath(); ctx.moveTo(sx + 20, sy + 70); ctx.lineTo(sx + 36, sy + 38); ctx.lineTo(sx + 66, sy + 36); ctx.lineTo(sx + 78, sy + 70); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#a8a8b0"; ctx.fillRect(sx + 40, sy + 44, 20, 12);
+    } else if (t === T_BUSH) {
+      ctx.beginPath(); ctx.arc(sx + CELL / 2, sy + CELL / 2 + 6, CELL * 0.3, 0, Math.PI * 2); ctx.fillStyle = "#3c6e34"; ctx.fill();
+      ctx.fillStyle = "#c0392b";
+      ctx.beginPath(); ctx.arc(sx + CELL / 2 - 10, sy + CELL / 2, 4, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(sx + CELL / 2 + 12, sy + CELL / 2 + 8, 4, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(sx + CELL / 2, sy + CELL / 2 + 14, 4, 0, 7); ctx.fill();
+    } else if (t === T_BASE) {
+      drawBase(sx, sy);
+    } else if (t === T_WALL) {
+      ctx.fillStyle = "#9a8c78"; ctx.fillRect(sx + 6, sy + 6, CELL - 12, CELL - 12);
+      ctx.strokeStyle = "#6a5c48"; ctx.lineWidth = 2; ctx.strokeRect(sx + 6, sy + 6, CELL - 12, CELL - 12);
+      ctx.beginPath(); ctx.moveTo(sx + 6, sy + CELL / 2); ctx.lineTo(sx + CELL - 6, sy + CELL / 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(sx + CELL / 2, sy + 6); ctx.lineTo(sx + CELL / 2, sy + CELL / 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(sx + CELL / 3, sy + CELL / 2); ctx.lineTo(sx + CELL / 3, sy + CELL - 6); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(sx + 2 * CELL / 3, sy + CELL / 2); ctx.lineTo(sx + 2 * CELL / 3, sy + CELL - 6); ctx.stroke();
+    } else if (t === T_SWALL) {
+      ctx.fillStyle = "#6f6f86"; ctx.fillRect(sx + 4, sy + 4, CELL - 8, CELL - 8);
+      ctx.strokeStyle = "#3a3a4a"; ctx.lineWidth = 2; ctx.strokeRect(sx + 4, sy + 4, CELL - 8, CELL - 8);
+      ctx.beginPath(); ctx.moveTo(sx + 4, sy + CELL / 3); ctx.lineTo(sx + CELL - 4, sy + CELL / 3); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(sx + 4, sy + 2 * CELL / 3); ctx.lineTo(sx + CELL - 4, sy + 2 * CELL / 3); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(sx + CELL / 2, sy + 4); ctx.lineTo(sx + CELL / 2, sy + CELL / 3); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(sx + CELL / 3, sy + CELL / 3); ctx.lineTo(sx + CELL / 3, sy + 2 * CELL / 3); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(sx + 2 * CELL / 3, sy + CELL / 3); ctx.lineTo(sx + 2 * CELL / 3, sy + 2 * CELL / 3); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(sx + CELL / 2, sy + 2 * CELL / 3); ctx.lineTo(sx + CELL / 2, sy + CELL - 4); ctx.stroke();
+    } else if (t === T_DOOR) {
+      const open = doorOpen[idx(wx, wy)];
+      if (open) {
+        ctx.fillStyle = "#2e2014"; ctx.fillRect(sx + 6, sy + 6, CELL - 12, CELL - 12);
+        ctx.fillStyle = "#6a4a2a"; ctx.fillRect(sx + 10, sy + 10, CELL - 20, 8); ctx.fillRect(sx + 10, sy + CELL - 18, CELL - 20, 8);
+      } else {
+        ctx.fillStyle = "#7a4a22"; ctx.fillRect(sx + 8, sy + 6, CELL - 16, CELL - 12);
+        ctx.fillStyle = "#5a3416"; for (let i = 0; i < 4; i++) ctx.fillRect(sx + 10, sy + 12 + i * 18, CELL - 20, 8);
+      }
+      ctx.fillStyle = "#caa15a"; ctx.fillRect(sx + CELL / 2 - 3, sy + CELL / 2, 6, 6);
+    } else if (t === T_SPIKE) {
+      ctx.fillStyle = "#5a4030"; ctx.fillRect(sx + 6, sy + 6, CELL - 12, CELL - 12);
+      ctx.fillStyle = "#c0392b";
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+        const px = sx + 18 + i * 22, py = sy + 18 + j * 22;
+        ctx.beginPath(); ctx.moveTo(px, py + 12); ctx.lineTo(px + 6, py - 2); ctx.lineTo(px + 12, py + 12); ctx.closePath(); ctx.fill();
+      }
+    } else if (t === T_UNBREAK) {
+      // 不可破坏方块：暗色金属 + 铆钉
+      ctx.fillStyle = "#3a3a44"; ctx.fillRect(sx + 2, sy + 2, CELL - 4, CELL - 4);
+      ctx.fillStyle = "#56566a"; ctx.fillRect(sx + 6, sy + 6, CELL - 12, CELL - 12);
+      ctx.strokeStyle = "#20202a"; ctx.lineWidth = 3; ctx.strokeRect(sx + 2, sy + 2, CELL - 4, CELL - 4);
+      ctx.fillStyle = "#8a8a9a";
+      for (const [ox, oy] of [[10, 10], [CELL - 10, 10], [10, CELL - 10], [CELL - 10, CELL - 10], [CELL / 2, CELL / 2]]) {
+        ctx.beginPath(); ctx.arc(sx + ox, sy + oy, 3, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+
+  function drawBase(sx, sy) {
+    ctx.fillStyle = "#7a5230"; ctx.fillRect(sx + 14, sy + 40, CELL - 28, CELL - 48);
+    ctx.fillStyle = "#5a3a20"; ctx.fillRect(sx + CELL / 2 - 10, sy + 58, 20, CELL - 66);
+    ctx.beginPath(); ctx.moveTo(sx + 6, sy + 44); ctx.lineTo(sx + CELL / 2, sy + 12); ctx.lineTo(sx + CELL - 6, sy + 44); ctx.closePath();
+    ctx.fillStyle = "#a8632a"; ctx.fill();
+    ctx.fillStyle = "#c8842a"; ctx.fillRect(sx + CELL / 2 - 3, sy + 18, 6, 12);
+  }
+
+  function drawPlayer(wx, wy) {
+    const [sx, sy] = screenXY(wx, wy);
+    const cx = sx + CELL / 2, cy = sy + CELL / 2;
+    const r = CELL * 0.36;
+    const dx = lastDir[0], dy = lastDir[1];
+    // 如果玩家没动过，默认朝右
+    const ddx = dx || 1, ddy = dy || 0;
+    const faceRight = ddx >= 0;
+    const m = faceRight ? 1 : -1; // 左右镜像系数
+    // 阴影
+    ctx.fillStyle = "rgba(0,0,0,0.3)";
+    ctx.beginPath(); ctx.ellipse(cx, cy + r * 0.85, r * 0.8, r * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+    // 尾巴（身后）
+    ctx.fillStyle = "#d97736";
+    ctx.beginPath();
+    ctx.ellipse(cx - m * r * 0.6, cy + r * 0.25, r * 0.35, r * 0.12, -m * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#8c4a1f"; ctx.lineWidth = 2; ctx.stroke();
+    // 尾巴尖端白色
+    ctx.fillStyle = "#f3e5d8";
+    ctx.beginPath();
+    ctx.ellipse(cx - m * r * 0.92, cy + r * 0.05, r * 0.15, r * 0.08, -m * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    // 披风（身后，棕色）
+    ctx.fillStyle = "#5c3a21";
+    ctx.beginPath();
+    ctx.moveTo(cx - m * r * 0.35, cy - r * 0.4);
+    ctx.lineTo(cx - m * r * 0.75, cy + r * 0.7);
+    ctx.lineTo(cx + m * r * 0.15, cy + r * 0.65);
+    ctx.lineTo(cx + m * r * 0.2, cy - r * 0.35);
+    ctx.closePath(); ctx.fill();
+    // 腿
+    ctx.fillStyle = "#3d2b1f";
+    ctx.fillRect(cx - m * r * 0.18, cy + r * 0.45, r * 0.18, r * 0.45);
+    ctx.fillRect(cx + m * r * 0.05, cy + r * 0.45, r * 0.18, r * 0.45);
+    // 靴子
+    ctx.fillStyle = "#2a1d15";
+    ctx.fillRect(cx - m * r * 0.22, cy + r * 0.85, r * 0.22, r * 0.12);
+    ctx.fillRect(cx + m * r * 0.02, cy + r * 0.85, r * 0.22, r * 0.12);
+    // 身体（深色盔甲）
+    ctx.fillStyle = "#4a4a55";
+    ctx.fillRect(cx - m * r * 0.3, cy - r * 0.1, r * 0.6, r * 0.6);
+    ctx.strokeStyle = "#2a2a35"; ctx.lineWidth = 2; ctx.strokeRect(cx - m * r * 0.3, cy - r * 0.1, r * 0.6, r * 0.6);
+    // 胸甲高光
+    ctx.fillStyle = "#6b6b78";
+    ctx.fillRect(cx - m * r * 0.18, cy, r * 0.36, r * 0.35);
+    // 头部（狐狸）
+    ctx.fillStyle = "#d97736"; // 橙色
+    ctx.beginPath(); ctx.arc(cx, cy - r * 0.35, r * 0.28, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#8c4a1f"; ctx.lineWidth = 2; ctx.stroke();
+    // 耳朵（尖）
+    ctx.fillStyle = "#d97736";
+    ctx.beginPath();
+    ctx.moveTo(cx - m * r * 0.18, cy - r * 0.52);
+    ctx.lineTo(cx - m * r * 0.28, cy - r * 0.82);
+    ctx.lineTo(cx - m * r * 0.05, cy - r * 0.58);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx + m * r * 0.05, cy - r * 0.55);
+    ctx.lineTo(cx + m * r * 0.18, cy - r * 0.85);
+    ctx.lineTo(cx + m * r * 0.22, cy - r * 0.55);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    // 耳朵内侧
+    ctx.fillStyle = "#f3c4a8";
+    ctx.beginPath();
+    ctx.moveTo(cx - m * r * 0.16, cy - r * 0.56);
+    ctx.lineTo(cx - m * r * 0.22, cy - r * 0.72);
+    ctx.lineTo(cx - m * r * 0.09, cy - r * 0.6);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(cx + m * r * 0.08, cy - r * 0.58);
+    ctx.lineTo(cx + m * r * 0.15, cy - r * 0.75);
+    ctx.lineTo(cx + m * r * 0.18, cy - r * 0.58);
+    ctx.closePath(); ctx.fill();
+    // 嘴部白色
+    ctx.fillStyle = "#f3e5d8";
+    ctx.beginPath();
+    ctx.ellipse(cx + m * r * 0.05, cy - r * 0.28, r * 0.16, r * 0.12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // 鼻子
+    ctx.fillStyle = "#2a1d15";
+    ctx.beginPath(); ctx.arc(cx + m * r * 0.16, cy - r * 0.3, r * 0.04, 0, Math.PI * 2); ctx.fill();
+    // 眼睛
+    ctx.fillStyle = "#1a1a1a";
+    ctx.beginPath(); ctx.arc(cx - m * r * 0.06, cy - r * 0.4, r * 0.05, 0, 7); ctx.arc(cx + m * r * 0.12, cy - r * 0.4, r * 0.05, 0, 7); ctx.fill();
+    // 剑（右手，朝前/右）
+    ctx.strokeStyle = "#c0c0c8"; ctx.lineWidth = 3; ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx + m * r * 0.35, cy + r * 0.05);
+    ctx.lineTo(cx + m * r * 0.9, cy - r * 0.15);
+    ctx.stroke();
+    // 剑柄
+    ctx.strokeStyle = "#5c3a21"; ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cx + m * r * 0.32, cy + r * 0.08 - 4);
+    ctx.lineTo(cx + m * r * 0.32, cy + r * 0.08 + 4);
+    ctx.stroke();
+    ctx.lineCap = "butt";
+    // 左手持盾（在身体侧前方）
+    ctx.fillStyle = "#6b4e31";
+    ctx.beginPath(); ctx.arc(cx - m * r * 0.42, cy + r * 0.1, r * 0.22, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#3d2a18"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = "#a08050";
+    ctx.beginPath(); ctx.arc(cx - m * r * 0.42, cy + r * 0.1, r * 0.13, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawNpc(wx, wy, npc) {
+    const [sx, sy] = screenXY(wx, wy);
+    const cx = sx + CELL / 2, cy = sy + CELL / 2;
+    const boss = npc && npc.boss;
+    if (!boss) {
+      // 普通敌人：红色小怪物
+      const r = CELL * 0.3;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = "#ef4444"; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = "#7f1d1d"; ctx.stroke();
+      ctx.fillStyle = "#3b0a0a";
+      ctx.beginPath(); ctx.arc(cx - 5, cy - 2, 3, 0, 7); ctx.arc(cx + 5, cy - 2, 3, 0, 7); ctx.fill();
+      ctx.fillRect(cx - 7, cy + 7, 14, 3);
+      return;
+    }
+    // Boss：维京战士（牛角盔 + 盔甲 + 剑盾）
+    const r = CELL * 0.42;
+    // 朝向玩家或基地
+    const tx = base.built ? base.x : Math.round(player.x);
+    const ty = base.built ? base.y : Math.round(player.y);
+    const dx = Math.sign(tx - npc.x) || 1;
+    const dy = Math.sign(ty - npc.y) || 0;
+    // 阴影
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    ctx.beginPath(); ctx.ellipse(cx, cy + r * 0.8, r * 0.75, r * 0.28, 0, 0, Math.PI * 2); ctx.fill();
+    // 身体（棕色盔甲）
+    ctx.fillStyle = "#8b5a2b"; ctx.fillRect(cx - r * 0.35, cy - r * 0.2, r * 0.7, r * 0.9);
+    ctx.strokeStyle = "#4a3018"; ctx.lineWidth = 2; ctx.strokeRect(cx - r * 0.35, cy - r * 0.2, r * 0.7, r * 0.9);
+    // 胸甲高光
+    ctx.fillStyle = "#a07040";
+    ctx.fillRect(cx - r * 0.22, cy - r * 0.1, r * 0.44, r * 0.55);
+    // 头
+    ctx.fillStyle = "#d2a679"; ctx.beginPath(); ctx.arc(cx, cy - r * 0.35, r * 0.26, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#6b4a2a"; ctx.lineWidth = 2; ctx.stroke();
+    // 牛角头盔
+    ctx.fillStyle = "#5a5a6a";
+    ctx.beginPath(); ctx.arc(cx, cy - r * 0.42, r * 0.24, Math.PI, 0); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(cx - r * 0.22, cy - r * 0.55); ctx.lineTo(cx - r * 0.35, cy - r * 0.85); ctx.lineTo(cx - r * 0.12, cy - r * 0.55); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(cx + r * 0.22, cy - r * 0.55); ctx.lineTo(cx + r * 0.35, cy - r * 0.85); ctx.lineTo(cx + r * 0.12, cy - r * 0.55); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "#2a2a35"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(cx, cy - r * 0.42, r * 0.24, Math.PI, 0); ctx.stroke();
+    // 眼睛
+    ctx.fillStyle = "#1a1a1a";
+    const eyeOff = dx * 3;
+    ctx.beginPath(); ctx.arc(cx - 4 + eyeOff, cy - r * 0.35, 2.5, 0, 7); ctx.arc(cx + 4 + eyeOff, cy - r * 0.35, 2.5, 0, 7); ctx.fill();
+    // 腿
+    ctx.fillStyle = "#5a3a20";
+    ctx.fillRect(cx - r * 0.25, cy + r * 0.55, r * 0.18, r * 0.35);
+    ctx.fillRect(cx + r * 0.07, cy + r * 0.55, r * 0.18, r * 0.35);
+    // 靴子
+    ctx.fillStyle = "#3a2510";
+    ctx.fillRect(cx - r * 0.28, cy + r * 0.85, r * 0.22, r * 0.12);
+    ctx.fillRect(cx + r * 0.04, cy + r * 0.85, r * 0.22, r * 0.12);
+    // 左手盾牌
+    const sx2 = dx > 0 ? -1 : 1;
+    ctx.fillStyle = "#6b4e31";
+    ctx.beginPath(); ctx.arc(cx + sx2 * r * 0.42, cy + r * 0.15, r * 0.28, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#3d2a18"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = "#a08050";
+    ctx.beginPath(); ctx.arc(cx + sx2 * r * 0.42, cy + r * 0.15, r * 0.18, 0, Math.PI * 2); ctx.fill();
+    // 右手剑
+    const hx = dx > 0 ? 1 : -1;
+    ctx.strokeStyle = "#d4d4d8"; ctx.lineWidth = 3; ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx + hx * r * 0.35, cy + r * 0.1);
+    ctx.lineTo(cx + hx * r * 0.9, cy + r * 0.45);
+    ctx.stroke();
+    // 剑柄护手
+    ctx.strokeStyle = "#5c4030"; ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx + hx * r * 0.32, cy + r * 0.08 - 4);
+    ctx.lineTo(cx + hx * r * 0.32, cy + r * 0.08 + 4);
+    ctx.stroke();
+    ctx.lineCap = "butt";
+  }
+
+  function drawTurrets() {
+    for (const g of guns) {
+      const [sx, sy] = screenXY(g.x, g.y);
+      const cx = sx + CELL / 2, cy = sy + CELL / 2;
+      const type = g.type || "normal";
+      // 光束颜色按类型区分
+      if (g.beam > 0) {
+        const [ex, ey] = screenXY(g.tx, g.ty);
+        const beamColors = { normal: "rgba(255,90,90,", premium: "rgba(255,180,60,", shotgun: "rgba(255,160,40,", frost: "rgba(100,200,255," };
+        ctx.strokeStyle = (beamColors[type] || beamColors.normal) + (g.beam / 0.12) + ")"; ctx.lineWidth = type === "shotgun" ? 4 : 2;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ex + CELL / 2, ey + CELL / 2); ctx.stroke();
+      }
+      // 底座颜色按类型区分
+      const baseColors = { normal: "#1c1c1c", premium: "#3a2a00", shotgun: "#3a2000", frost: "#0a2a3a" };
+      const innerColors = { normal: "#909090", premium: "#d4a020", shotgun: "#e08030", frost: "#40c0e0" };
+      ctx.fillStyle = baseColors[type] || baseColors.normal; ctx.beginPath(); ctx.arc(cx, cy, CELL * 0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = innerColors[type] || innerColors.normal; ctx.beginPath(); ctx.arc(cx, cy, CELL * 0.13, 0, Math.PI * 2); ctx.fill();
+      const ang = Math.atan2(g.ty - g.y, g.tx - g.x);
+      ctx.strokeStyle = "#d0d0d0"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ang) * CELL * 0.32, cy + Math.sin(ang) * CELL * 0.32); ctx.stroke();
+      // 冰冻枪：在目标周围画冰冻效果
+      if (type === "frost" && g.beam > 0) {
+        const [ex, ey] = screenXY(g.tx, g.ty);
+        ctx.strokeStyle = "rgba(100,200,255,0.5)"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(ex + CELL / 2, ey + CELL / 2, CELL * 0.35, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+  }
+
+  function screenXY(wx, wy) { return [(wx - camX) * CELL + CANVAS_W / 2 - CELL / 2, (wy - camY) * CELL + CANVAS_H / 2 - CELL / 2]; }
+
+  function drawMini() {
+    if (!miniTerrain) return;
+    mctx.drawImage(miniTerrain, 0, 0);
+    mctx.fillStyle = "#ff3b3b";
+    for (const n of npcs) if (!n.dead) { mctx.fillStyle = n.boss ? "#d4a020" : "#ff3b3b"; mctx.fillRect(n.x, n.y, n.boss ? 3 : 1, n.boss ? 3 : 1); }
+    if (base.built) { mctx.fillStyle = "#ffe08a"; mctx.fillRect(base.x, base.y, 2, 2); }
+    mctx.fillStyle = "#ffffff"; mctx.fillRect(Math.round(player.x), Math.round(player.y), 2, 2);
+  }
+
+  // ---------- HUD ----------
+  function updateHUD() {
+    document.getElementById("s-wood").textContent = player.wood;
+    document.getElementById("s-stone").textContent = player.stone;
+    document.getElementById("s-wall").textContent = strongWalls;
+    document.getElementById("s-gun").textContent = gunsCrafted;
+    document.getElementById("s-hp").textContent = Math.ceil(player.hp);
+    document.getElementById("s-base").textContent = base.built ? Math.ceil(base.hp) : "--";
+    document.getElementById("s-wave").textContent = (wave === 0 && spawnTimer > 0) ? ("敌袭" + Math.ceil(spawnTimer) + "s") : wave;
+    const aliveNpcs = npcs.filter(n => !n.dead);
+    const bossCount = aliveNpcs.filter(n => n.boss).length;
+    document.getElementById("s-enemy").textContent = aliveNpcs.length + " ×" + enemyMult(wave).toFixed(2) + (bossCount ? " (👑" + bossCount + ")" : "");
+    document.getElementById("s-kill").textContent = kills;
+    document.getElementById("s-coin").textContent = coins;
+  }
+
+  function renderInventory() {
+    document.getElementById("i-wood").textContent = Math.floor(player.wood);
+    document.getElementById("i-stone").textContent = Math.floor(player.stone);
+    document.getElementById("i-table").textContent = hasTable ? "有" : "无";
+    document.getElementById("i-swall").textContent = strongWalls;
+    document.getElementById("i-gun").textContent = gunsCrafted;
+    document.getElementById("i-mg").textContent = guns.length;
+    document.getElementById("c-table").disabled = hasTable || player.wood < COST_TABLE;
+    document.getElementById("c-swall").disabled = !hasTable || player.wood < COST_SWL || player.stone < COST_SWS;
+    document.getElementById("c-gun").disabled = player.wood < COST_GUN_W || player.stone < COST_GUN_S;
+    document.getElementById("i-wm").textContent = "×" + woodMult(woodLvl).toFixed(1);
+    document.getElementById("i-sm").textContent = "×" + stoneMult(stoneLvl).toFixed(1);
+    document.getElementById("i-gm").textContent = "×" + gunDmgMult(gunLvl).toFixed(2);
+    document.getElementById("i-pg").textContent = premiumGuns;
+    document.getElementById("i-sg").textContent = shotgunGuns;
+    document.getElementById("i-fg").textContent = frostGuns;
+    [["sp-1", 1], ["sp-2", 2], ["sp-3", 3], ["sp-5", 5], ["sp-20", 20]].forEach(([id, m]) => {
+      document.getElementById(id).classList.toggle("active", speed === m);
+    });
+  }
+
+  // 主页「永久升级」面板渲染
+  function renderMetaShop() {
+    const mc = document.getElementById("m-coin"); if (!mc) return;
+    mc.textContent = meta.coins;
+    const wc = woodCost(meta.woodLvl), sc = stoneCost(meta.stoneLvl), gc = gunCost(meta.gunLvl);
+    const uw = document.getElementById("m-wood"), us = document.getElementById("m-stone"), ug = document.getElementById("m-gun");
+    uw.textContent = "木产量 +0.5（Lv" + meta.woodLvl + "，" + wc + "币）"; uw.disabled = meta.coins < wc;
+    us.textContent = "石产量 +0.5（Lv" + meta.stoneLvl + "，" + sc + "币）"; us.disabled = meta.coins < sc;
+    ug.textContent = "枪伤害 +25%（Lv" + meta.gunLvl + "，" + gc + "币）"; ug.disabled = meta.coins < gc;
+    const bg = document.getElementById("m-buygun"); bg.disabled = meta.coins < PREMIUM_GUN_COST;
+    document.getElementById("m-buyshotgun").disabled = meta.coins < SHOTGUN_COST;
+    document.getElementById("m-buyfrost").disabled = meta.coins < FROST_COST;
+    const gunModeNames = { normal: "普通", premium: "强化", shotgun: "散射", frost: "冰冻" };
+    document.getElementById("m-gunmode").textContent = "装枪类型：" + (gunModeNames[meta.gunMode] || "普通");
+  }
+
+  // ---------- 存档 / 下载 ----------
+  // 压缩：把 Uint8Array 用 base64 编码，体积约为原始 JSON 数组的 1/3
+  function b64enc(u8) { let s = ""; for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); }
+  function b64dec(b) { const s = atob(b); const a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
+
+  function saveGame() {
+    if (!currentSlot) { setMsg("未选择存档槽"); return; }
+    const data = {
+      v: 3, tiles: b64enc(tiles), hp: b64enc(hp),
+      player: { x: player.x, y: player.y, rx: player.rx, ry: player.ry, hp: player.hp, wood: player.wood, stone: player.stone },
+      base, npcs: npcs.map(n => ({ x: n.x, y: n.y, rx: n.rx, ry: n.ry, hp: n.hp, cd: n.cd, atk: n.atk, dead: false })),
+      wave, spawnTimer, elapsed, kills, woodGathered, hasTable, strongWalls, doorOpen,
+      coins, coinTimer, woodLvl, stoneLvl, gunLvl, premiumGuns, shotgunGuns, frostGuns, gunMode,
+      guns: guns.map(g => ({ x: g.x, y: g.y, cd: g.cd, beam: g.beam, tx: g.tx, ty: g.ty, type: g.type || "normal" })),
+      gunOn, gunsCrafted, speed, camX, camY, lastDir,
+    };
+    try { localStorage.setItem(SAVE_PREFIX + currentSlot, JSON.stringify(data)); saveMeta(); setMsg("已保存到第 " + currentSlot + " 槽（P）"); }
+    catch (e) { setMsg("保存失败：空间不足或存储不可用，可点「下载游戏文件」备份"); }
+  }
+  function loadGame(slot) {
+    const raw = localStorage.getItem(SAVE_PREFIX + slot);
+    if (!raw) return false;
+    try {
+      const d = JSON.parse(raw);
+      tiles = b64dec(d.tiles); hp = b64dec(d.hp);
+      player = { ...d.player };
+      base = d.base;
+      npcs = (d.npcs || []).map(n => ({ ...n }));
+      wave = d.wave; spawnTimer = d.spawnTimer; elapsed = d.elapsed; kills = d.kills; woodGathered = d.woodGathered;
+      hasTable = d.hasTable; strongWalls = d.strongWalls; doorOpen = d.doorOpen || {};
+      coins = meta.coins; coinTimer = d.coinTimer || 0; woodLvl = d.woodLvl || 0; stoneLvl = d.stoneLvl || 0;
+      gunLvl = d.gunLvl || 0; premiumGuns = d.premiumGuns || 0; shotgunGuns = d.shotgunGuns || 0; frostGuns = d.frostGuns || 0; gunMode = d.gunMode || "normal";
+      guns = (d.guns || []).map(g => ({ ...g })); gunOn = d.gunOn || {}; gunsCrafted = d.gunsCrafted || 0;
+      speed = d.speed || 1; camX = d.camX; camY = d.camY; lastDir = d.lastDir || [0, 1];
+      buildMiniTerrain();
+      return true;
+    } catch (e) { return false; }
+  }
+  // 开始新游戏（写入指定槽）
+  function startNew(slot) {
+    currentSlot = slot;
+    init();
+    document.getElementById("start").classList.add("hidden");
+    state = "play"; paused = false;
+    if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  }
+  // 重建开始界面的 3 个存档槽
+  function refreshSlots() {
+    const wrap = document.getElementById("slots");
+    if (!wrap) return;
+    wrap.innerHTML = "";
+    for (let s = 1; s <= 3; s++) {
+      let raw = null;
+      try { raw = localStorage.getItem(SAVE_PREFIX + s); } catch (e) { raw = null; }
+      let info = "空槽";
+      if (raw) { try { const d = JSON.parse(raw); info = "第 " + (d.wave || 0) + " 波 · 存活 " + Math.floor(d.elapsed || 0) + "s"; } catch (e) { info = "（损坏的存档）"; } }
+      const card = document.createElement("div"); card.className = "slot";
+      const name = document.createElement("div"); name.className = "slot-name"; name.textContent = "第 " + s + " 槽";
+      const inf = document.createElement("div"); inf.className = "slot-info"; inf.textContent = info;
+      const actions = document.createElement("div"); actions.className = "craft";
+      if (raw) {
+        const cont = document.createElement("button"); cont.className = "btn"; cont.textContent = "继续";
+        cont.onclick = () => { currentSlot = s; if (loadGame(s)) { document.getElementById("start").classList.add("hidden"); state = "play"; paused = false; setMsg("读取第 " + s + " 槽"); } else setMsg("读取失败"); };
+        const restart = document.createElement("button"); restart.className = "cbtn"; restart.textContent = "重开新局";
+        restart.onclick = () => { if (window.confirm("确定覆盖第 " + s + " 槽的存档？")) startNew(s); };
+        actions.appendChild(cont); actions.appendChild(restart);
+      } else {
+        const nw = document.createElement("button"); nw.className = "btn"; nw.textContent = "开始新游戏";
+        nw.onclick = () => startNew(s);
+        actions.appendChild(nw);
+      }
+      card.appendChild(name); card.appendChild(inf); card.appendChild(actions);
+      wrap.appendChild(card);
+    }
+    renderMetaShop();
+  }
+  function downloadGame() {
+    let html; try { html = document.documentElement.outerHTML; } catch (e) { html = ""; }
+    if (!html) { setMsg("下载失败"); return; }
+    const blob = new Blob([html], { type: "text/html" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "tribal-survival.html";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    setMsg("游戏文件已下载");
+  }
+
+  function gameOver(reason) {
+    if (state === "over") return;
+    state = "over";
+    document.getElementById("over-title").textContent = "部落沦陷";
+    document.getElementById("over-stats").innerHTML =
+      reason + "<br><br>存活 <b>" + Math.floor(elapsed) + "</b> 秒 · 撑过 <b>" + wave + "</b> 波<br>" +
+      "击杀 <b>" + kills + "</b> · 采集木材 <b>" + woodGathered + "</b>";
+    document.getElementById("over").classList.remove("hidden");
+    beep(90, 0.4, "sawtooth");
+  }
+
+  // ---------- 库存开关 ----------
+  function toggleInv() {
+    if (state !== "play") return;
+    invOpen = !invOpen; keys = {}; lastBuild = null;
+    if (invOpen) { renderInventory(); document.getElementById("inv").classList.remove("hidden"); }
+    else document.getElementById("inv").classList.add("hidden");
+  }
+
+  // ---------- 输入 ----------
+  const keyMap = {
+    ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
+    ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
+  };
+  window.addEventListener("keydown", (e) => {
+    // ESC：背包打开时关背包；游戏中时保存并返回主页面
+    if (e.code === "Escape") {
+      e.preventDefault();
+      if (state !== "play") return;
+      if (invOpen) { toggleInv(); return; }
+      if (currentSlot) saveGame();
+      saveMeta();
+      state = "start"; document.getElementById("start").classList.remove("hidden"); refreshSlots();
+      return;
+    }
+    if (state !== "play") return;
+    if (keyMap[e.code]) { keys[keyMap[e.code]] = true; e.preventDefault(); }
+    if ((e.code === "KeyE" || e.code === "KeyP") && e.repeat) return;
+    if (e.code === "KeyE") toggleInv();
+    if (e.code === "KeyB" && !invOpen) { placeBase(); lastBuild = "base"; }
+    if (e.code === "KeyF" && !invOpen) { placeWall(); lastBuild = "wall"; }
+    if (e.code === "KeyG" && !invOpen) { interactDoor(); lastBuild = "door"; }
+    if (e.code === "KeyV" && !invOpen) { placeSpike(); lastBuild = "spike"; }
+    if (e.code === "KeyT" && !invOpen) { mountGun(); lastBuild = "gun"; }
+    if (e.code === "KeyH" && !invOpen) { placeUnbreak(); lastBuild = "unbreak"; }
+    if (e.code === "KeyX" && !invOpen) demolish();
+    if (e.code === "KeyP") saveGame();
+    if (e.code === "KeyK" && !invOpen) { paused = !paused; setMsg(paused ? "⏸ 已暂停" : "▶ 继续"); }
+  });
+  window.addEventListener("keyup", (e) => { if (keyMap[e.code]) { keys[keyMap[e.code]] = false; e.preventDefault(); } });
+
+  // 鼠标
+  canvas.addEventListener("mousemove", (e) => {
+    const r = canvas.getBoundingClientRect();
+    mouse.x = (e.clientX - r.left) * (CANVAS_W / r.width);
+    mouse.y = (e.clientY - r.top) * (CANVAS_H / r.height);
+  });
+  canvas.addEventListener("click", () => {
+    if (state !== "play" || invOpen || !lastBuild) return;
+    if (lastBuild === "base") placeBase();
+    else if (lastBuild === "wall") placeWall();
+    else if (lastBuild === "door") interactDoor();
+    else if (lastBuild === "spike") placeSpike();
+    else if (lastBuild === "gun") mountGun();
+    else if (lastBuild === "unbreak") placeUnbreak();
+  });
+  canvas.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    if (state === "play" && !invOpen) demolish();
+  });
+
+  // ---------- 主循环 ----------
+  let lastT = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+    if (state === "play" && !invOpen && !paused) update(dt * speed);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- UI 绑定 ----------
+  document.getElementById("btn-restart").addEventListener("click", () => {
+    document.getElementById("over").classList.add("hidden");
+    state = "start"; document.getElementById("start").classList.remove("hidden"); refreshSlots();
+  });
+  document.getElementById("b-menu").addEventListener("click", () => {
+    if (invOpen) { if (currentSlot) saveGame(); invOpen = false; document.getElementById("inv").classList.add("hidden"); }
+    saveMeta();
+    state = "start"; document.getElementById("start").classList.remove("hidden"); refreshSlots();
+  });
+  document.getElementById("btn-dl-start").addEventListener("click", downloadGame);
+  // 按键说明面板展开 / 收起
+  document.getElementById("kb-toggle").addEventListener("click", () => {
+    document.getElementById("kb-body").classList.toggle("open");
+  });
+  document.getElementById("c-table").addEventListener("click", () => { if (invOpen) craftTable(); });
+  document.getElementById("c-swall").addEventListener("click", () => { if (invOpen) craftSWall(); });
+  document.getElementById("c-gun").addEventListener("click", () => { if (invOpen) craftGun(); });
+  // 主页「永久升级」：金币消耗全局银行，升级写入 meta，新存档继承
+  document.getElementById("m-wood").addEventListener("click", () => {
+    const c = woodCost(meta.woodLvl);
+    if (meta.coins < c) return;
+    meta.coins -= c; meta.woodLvl++; saveMeta(); renderMetaShop(); setMsg("永久木产量 → ×" + woodMult(meta.woodLvl).toFixed(1));
+  });
+  document.getElementById("m-stone").addEventListener("click", () => {
+    const c = stoneCost(meta.stoneLvl);
+    if (meta.coins < c) return;
+    meta.coins -= c; meta.stoneLvl++; saveMeta(); renderMetaShop(); setMsg("永久石产量 → ×" + stoneMult(meta.stoneLvl).toFixed(1));
+  });
+  document.getElementById("m-gun").addEventListener("click", () => {
+    const c = gunCost(meta.gunLvl);
+    if (meta.coins < c) return;
+    meta.coins -= c; meta.gunLvl++; saveMeta(); renderMetaShop(); setMsg("永久枪伤害 → ×" + gunDmgMult(meta.gunLvl).toFixed(2));
+  });
+  document.getElementById("m-buygun").addEventListener("click", () => {
+    if (meta.coins < PREMIUM_GUN_COST) return;
+    meta.coins -= PREMIUM_GUN_COST; meta.premiumGuns++; saveMeta(); renderMetaShop(); setMsg("永久强化枪 +1（开新存档即拥有）");
+  });
+  document.getElementById("m-buyshotgun").addEventListener("click", () => {
+    if (meta.coins < SHOTGUN_COST) return;
+    meta.coins -= SHOTGUN_COST; meta.shotgunGuns = (meta.shotgunGuns || 0) + 1; saveMeta(); renderMetaShop(); setMsg("永久散射枪 +1（开新存档即拥有）");
+  });
+  document.getElementById("m-buyfrost").addEventListener("click", () => {
+    if (meta.coins < FROST_COST) return;
+    meta.coins -= FROST_COST; meta.frostGuns = (meta.frostGuns || 0) + 1; saveMeta(); renderMetaShop(); setMsg("永久冰冻枪 +1（开新存档即拥有）");
+  });
+  document.getElementById("m-gunmode").addEventListener("click", () => {
+    const modes = ["normal", "premium", "shotgun", "frost"];
+    const idx = modes.indexOf(meta.gunMode);
+    meta.gunMode = modes[(idx + 1) % modes.length]; saveMeta(); renderMetaShop();
+    const names = { normal: "普通", premium: "强化", shotgun: "散射", frost: "冰冻" };
+    setMsg("默认装枪类型：" + names[meta.gunMode]);
+  });
+  document.getElementById("b-save").addEventListener("click", saveGame);
+  document.getElementById("b-download").addEventListener("click", downloadGame);
+  document.getElementById("b-close").addEventListener("click", toggleInv);
+  const stageEl = document.getElementById("stage");
+  const fsBtn = document.getElementById("btn-fs");
+  fsBtn.addEventListener("click", () => {
+    if (!document.fullscreenElement) { if (stageEl.requestFullscreen) stageEl.requestFullscreen(); }
+    else { if (document.exitFullscreen) document.exitFullscreen(); }
+  });
+  function applyFsView() {
+    if (!isFs) {
+      CELL = CELL_BASE;
+      VIEW_W = VIEW_NORMAL; VIEW_H = VIEW_NORMAL;
+    } else {
+      // 全屏时：canvas 内部分辨率 = 屏幕分辨率，画面填满屏幕无变形无黑边
+      const vw = window.innerWidth, vh = window.innerHeight;
+      // 宽度固定 10 格，CELL 按屏幕宽度计算
+      CELL = Math.floor(vw / VIEW_NORMAL);
+      VIEW_W = VIEW_NORMAL;
+      VIEW_H = Math.round(vh / CELL);
+      // 限制范围（下限 3 防止极端值，上限不超过世界大小）
+      VIEW_H = Math.max(3, Math.min(GRID, VIEW_H));
+    }
+    CANVAS_W = VIEW_W * CELL;
+    CANVAS_H = VIEW_H * CELL;
+    canvas.width = CANVAS_W;
+    canvas.height = CANVAS_H;
+    mouse.x = CANVAS_W / 2;
+    mouse.y = CANVAS_H / 2;
+  }
+  document.addEventListener("fullscreenchange", () => {
+    isFs = !!document.fullscreenElement;
+    fsBtn.textContent = isFs ? "\u26F6 退出全屏" : "\u26F6 全屏";
+    applyFsView();
+  });
+  // 窗口大小变化时如果正在全屏，重新计算视野
+  window.addEventListener("resize", () => { if (isFs) applyFsView(); });
+  [["sp-1", 1], ["sp-2", 2], ["sp-3", 3], ["sp-5", 5], ["sp-20", 20]].forEach(([id, m]) => {
+    document.getElementById(id).addEventListener("click", () => { speed = m; setMsg("速度 " + m + "x"); renderInventory(); });
+  });
+
+  loadMeta();
+  refreshSlots();
+  init();
+  requestAnimationFrame(loop);
+})();
+</script>
+
+
+</body></html>
